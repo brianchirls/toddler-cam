@@ -189,95 +189,136 @@ function setupCameraControls(track) {
 }
 
 // ==========================================
-// 2. ORIENTATION-AWARE TODDLER OVERLAY
+// 3. ORIENTATION-AWARE FIREWORKS OVERLAY
 // ==========================================
 function resizeOverlayCanvas() {
   overlayCanvas.width = window.innerWidth;
   overlayCanvas.height = window.innerHeight;
 }
-window.addEventListener("resize", resizeOverlayCanvas);
 
-function getCameraLensAnchor(time) {
-  const orientation =
-    screen.orientation?.type ||
-    (window.innerHeight >= window.innerWidth
-      ? "portrait-primary"
-      : "landscape-primary");
+function getCameraLensBase() {
+  const orientation = screen.orientation?.type ||
+    (window.innerHeight >= window.innerWidth ? 'portrait-primary' : 'landscape-primary');
 
-  const sway = Math.sin(time) * 65;
-  const bounce = Math.abs(Math.cos(time * 1.5)) * 30;
-  const edgeOffset = 105;
+  const edgeOffset = 125;
 
   switch (orientation) {
-    case "landscape-primary": // Top of phone is on the LEFT
-      return {
-        x: edgeOffset + bounce,
-        y: overlayCanvas.height / 2 + sway,
-      };
-
-    case "landscape-secondary": // Top of phone is on the RIGHT
-      return {
-        x: overlayCanvas.width - edgeOffset - bounce,
-        y: overlayCanvas.height / 2 + sway,
-      };
-
-    case "portrait-secondary": // Phone is upside down (BOTTOM)
-      return {
-        x: overlayCanvas.width / 2 + sway,
-        y: overlayCanvas.height - edgeOffset - bounce - 30,
-      };
-
-    case "portrait-primary":
+    case 'landscape-primary': // Top of phone is on the LEFT
+      return { x: edgeOffset, y: overlayCanvas.height / 2 };
+    case 'landscape-secondary': // Top of phone is on the RIGHT
+      return { x: overlayCanvas.width - edgeOffset, y: overlayCanvas.height / 2 };
+    case 'portrait-secondary': // Upside down (BOTTOM)
+      return { x: overlayCanvas.width / 2, y: overlayCanvas.height - edgeOffset - 40 };
+    case 'portrait-primary':
     default: // Normal upright phone or laptop webcam (TOP)
-      return {
-        x: overlayCanvas.width / 2 + sway,
-        y: edgeOffset + bounce,
-      };
+      return { x: overlayCanvas.width / 2, y: edgeOffset };
   }
 }
 
-let animTime = 0;
-function renderToddlerOverlay() {
+let particles = [];
+let lastBurstTime = 0;
+let burstSide = 1; // Alternates between 1 and -1
+
+function spawnFireworkBurst() {
+  const orientation = screen.orientation?.type ||
+    (window.innerHeight >= window.innerWidth ? 'portrait-primary' : 'landscape-primary');
+
+  const isLandscape = orientation.startsWith('landscape');
+  const edgeOffset = 125;
+
+  // Alternate between opposite ends of the display along the camera's edge
+  burstSide *= -1;
+
+  let burstX, burstY;
+
+  if (isLandscape) {
+    // Alternate between top and bottom ends along the camera edge
+    const xBase = orientation === 'landscape-primary'
+      ? edgeOffset
+      : overlayCanvas.width - edgeOffset;
+
+    burstX = xBase + (Math.random() - 0.5) * 40;
+    burstY = burstSide === 1
+      ? overlayCanvas.height * 0.22 + (Math.random() - 0.5) * 40
+      : overlayCanvas.height * 0.78 + (Math.random() - 0.5) * 40;
+  } else {
+    // Alternate between left and right ends along the top (or bottom) edge
+    const yBase = orientation === 'portrait-secondary'
+      ? overlayCanvas.height - edgeOffset - 40
+      : edgeOffset;
+
+    burstX = burstSide === 1
+      ? overlayCanvas.width * 0.22 + (Math.random() - 0.5) * 40
+      : overlayCanvas.width * 0.78 + (Math.random() - 0.5) * 40;
+    burstY = yBase + (Math.random() - 0.5) * 40;
+  }
+
+  const baseHue = Math.random() * 360;
+  const sparkCount = 28 + Math.floor(Math.random() * 14);
+
+  for (let i = 0; i < sparkCount; i++) {
+    const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.2;
+    const speed = 1.8 + Math.random() * 3.8;
+
+    particles.push({
+      x: burstX,
+      y: burstY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      alpha: 1,
+      decay: 0.015 + Math.random() * 0.015,
+      size: 3 + Math.random() * 2.5,
+      color: Math.random() > 0.25
+        ? `hsl(${(baseHue + Math.random() * 40) % 360}, 100%, 62%)`
+        : '#ffffff'
+    });
+  }
+}
+
+function renderToddlerOverlay(timestamp = 0) {
   overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-  if (overlayEnabled) {
-    animTime += 0.06;
+  if (!overlayEnabled) {
+    particles = [];
+    requestAnimationFrame(renderToddlerOverlay);
+    return;
+  }
 
-    // Automatically stays beside the physical camera lens in any rotation
-    const { x: centerX, y: centerY } = getCameraLensAnchor(animTime);
-    const radius = 32 + Math.sin(animTime * 3) * 6;
-    const hue = (animTime * 40) % 360;
+  // Launch a new firework every ~550ms
+  if (timestamp - lastBurstTime > 550) {
+    spawnFireworkBurst();
+    lastBurstTime = timestamp;
+  }
+
+  // Update & draw firework sparks
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.96; // Air drag
+    p.vy = p.vy * 0.96 + 0.04; // Gentle gravity
+    p.alpha -= p.decay;
+
+    if (p.alpha <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
 
     overlayCtx.save();
-    overlayCtx.translate(centerX, centerY);
-    overlayCtx.rotate(Math.sin(animTime) * 0.4);
+    overlayCtx.globalAlpha = p.alpha;
+    overlayCtx.fillStyle = p.color;
+    overlayCtx.shadowColor = p.color;
+    overlayCtx.shadowBlur = 8;
 
-    // Draw pulsing rainbow star placeholder
     overlayCtx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? radius : radius * 0.45;
-      const angle = (i * Math.PI) / 5;
-      overlayCtx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
-    }
-    overlayCtx.closePath();
-    overlayCtx.fillStyle = `hsl(${hue}, 95%, 60%)`;
+    overlayCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
     overlayCtx.fill();
-    overlayCtx.lineWidth = 4;
-    overlayCtx.strokeStyle = "#ffffff";
-    overlayCtx.stroke();
-
-    // Cute eyes on the star
-    overlayCtx.fillStyle = "#000";
-    overlayCtx.beginPath();
-    overlayCtx.arc(-8, -3, 3.5, 0, Math.PI * 2);
-    overlayCtx.arc(8, -3, 3.5, 0, Math.PI * 2);
-    overlayCtx.fill();
-
     overlayCtx.restore();
   }
 
   requestAnimationFrame(renderToddlerOverlay);
 }
+
 
 // ==========================================
 // 3. HIGH-RES PHOTO CAPTURE
