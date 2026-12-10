@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <title>Toddler Cam</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="camera-container">
+    <!-- Live Viewfinder -->
+    <video id="viewfinder" autoplay playsinline muted></video>
+
+    <!-- Transparent Toddler Attention Overlay -->
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- Top Controls -->
+    <header class="top-bar">
+      <button id="toggle-overlay-btn" class="pill-btn">Toy: ON</button>
+      <span id="res-badge" class="badge">-- x --</span>
+      <button id="switch-cam-btn" class="pill-btn">Flip Cam</button>
+    </header>
+
+    <!-- Dynamic Hardware Sliders (Exposure / Focus / Zoom) -->
+    <aside id="hardware-controls" class="sliders-panel"></aside>
+
+    <!-- Bottom Shutter & Gallery Bar -->
+    <footer class="bottom-bar">
+      <button id="open-gallery-btn" class="thumb-btn" aria-label="Open Gallery">
+        <img id="last-photo-thumb" alt="" hidden>
+        <span id="gallery-count">0</span>
+      </button>
+
+      <button id="shutter-btn" class="shutter-btn" aria-label="Take Photo"></button>
+
+      <div class="spacer"></div>
+    </footer>
+  </main>
+
+  <!-- Slide-up IndexedDB Gallery -->
+  <section id="gallery-modal" class="gallery-modal hidden">
+    <div class="gallery-header">
+      <h2>Saved Photos</h2>
+      <button id="close-gallery-btn" class="pill-btn">Close</button>
+    </div>
+    <div id="gallery-grid" class="gallery-grid"></div>
+  </section>
+
+  <!-- Hidden High-Res Capture Canvas -->
+  <canvas id="capture-canvas" hidden></canvas>
+
+  <script src="app.js"></script>
+</body>
+</html>
