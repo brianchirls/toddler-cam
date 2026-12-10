@@ -14,34 +14,74 @@ let db = null;
 // ==========================================
 // 1. CAMERA & HARDWARE CONTROLS
 // ==========================================
+function getOrientationConstraints() {
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  // Use 4K ideal on mobile, 1080p ideal on desktop so webcams don't glitch
+  const longEdge = isMobile ? 3840 : 1920;
+  const shortEdge = isMobile ? 2160 : 1080;
+
+  return {
+    facingMode: useFrontCamera ? "user" : "environment",
+    width: { ideal: isPortrait ? shortEdge : longEdge },
+    height: { ideal: isPortrait ? longEdge : shortEdge },
+  };
+}
+
 async function startCamera() {
   if (currentStream) {
     currentStream.getTracks().forEach((track) => track.stop());
   }
 
-  const constraints = {
-    audio: false,
-    video: {
-      facingMode: useFrontCamera ? "user" : "environment",
-      width: { ideal: 4096 },
-      height: { ideal: 2160 },
-    },
-  };
-
   try {
-    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+    currentStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: getOrientationConstraints(),
+    });
     video.srcObject = currentStream;
     video.classList.toggle("mirrored", useFrontCamera);
 
     video.onloadedmetadata = () => {
-      resBadge.textContent = `${video.videoWidth} × ${video.videoHeight}`;
-      resizeOverlayCanvas();
+      updateViewfinderMetrics();
     };
 
     setupHardwareSliders(currentStream.getVideoTracks()[0]);
   } catch (err) {
     alert(`Camera access failed: ${err.message}`);
   }
+}
+
+function updateViewfinderMetrics() {
+  if (!video.videoWidth) return;
+  resBadge.textContent = `${video.videoWidth} × ${video.videoHeight}`;
+  resizeOverlayCanvas();
+}
+
+// Respond dynamically when rotating device or resizing window
+let orientationTimer = null;
+function handleOrientationChange() {
+  clearTimeout(orientationTimer);
+  orientationTimer = setTimeout(async () => {
+    resizeOverlayCanvas();
+    if (!currentStream) return;
+
+    const track = currentStream.getVideoTracks()[0];
+    const { width, height } = getOrientationConstraints();
+
+    try {
+      await track.applyConstraints({ width, height });
+    } catch (err) {
+      // Fallback: restart stream only if hardware rejects live constraint swap
+      await startCamera();
+    }
+    updateViewfinderMetrics();
+  }, 200);
+}
+
+window.addEventListener("resize", handleOrientationChange);
+if (screen.orientation) {
+  screen.orientation.addEventListener("change", handleOrientationChange);
 }
 
 function setupHardwareSliders(track) {
@@ -97,13 +137,52 @@ function setupHardwareSliders(track) {
 }
 
 // ==========================================
-// 2. PLACEHOLDER TODDLER ANIMATION OVERLAY
+// 2. ORIENTATION-AWARE TODDLER OVERLAY
 // ==========================================
 function resizeOverlayCanvas() {
   overlayCanvas.width = window.innerWidth;
   overlayCanvas.height = window.innerHeight;
 }
 window.addEventListener("resize", resizeOverlayCanvas);
+
+function getCameraLensAnchor(time) {
+  const orientation =
+    screen.orientation?.type ||
+    (window.innerHeight >= window.innerWidth
+      ? "portrait-primary"
+      : "landscape-primary");
+
+  const sway = Math.sin(time) * 65;
+  const bounce = Math.abs(Math.cos(time * 1.5)) * 30;
+  const edgeOffset = 105;
+
+  switch (orientation) {
+    case "landscape-primary": // Top of phone is on the LEFT
+      return {
+        x: edgeOffset + bounce,
+        y: overlayCanvas.height / 2 + sway,
+      };
+
+    case "landscape-secondary": // Top of phone is on the RIGHT
+      return {
+        x: overlayCanvas.width - edgeOffset - bounce,
+        y: overlayCanvas.height / 2 + sway,
+      };
+
+    case "portrait-secondary": // Phone is upside down (BOTTOM)
+      return {
+        x: overlayCanvas.width / 2 + sway,
+        y: overlayCanvas.height - edgeOffset - bounce - 30,
+      };
+
+    case "portrait-primary":
+    default: // Normal upright phone or laptop webcam (TOP)
+      return {
+        x: overlayCanvas.width / 2 + sway,
+        y: edgeOffset + bounce,
+      };
+  }
+}
 
 let animTime = 0;
 function renderToddlerOverlay() {
@@ -112,17 +191,16 @@ function renderToddlerOverlay() {
   if (overlayEnabled) {
     animTime += 0.06;
 
-    // Position near top-center (closest to front camera lens)
-    const centerX = overlayCanvas.width / 2 + Math.sin(animTime) * 70;
-    const centerY = 120 + Math.abs(Math.cos(animTime * 1.5)) * 35;
+    // Automatically stays beside the physical camera lens in any rotation
+    const { x: centerX, y: centerY } = getCameraLensAnchor(animTime);
     const radius = 32 + Math.sin(animTime * 3) * 6;
     const hue = (animTime * 40) % 360;
 
-    // Draw pulsing rainbow star/character placeholder
     overlayCtx.save();
     overlayCtx.translate(centerX, centerY);
     overlayCtx.rotate(Math.sin(animTime) * 0.4);
 
+    // Draw pulsing rainbow star placeholder
     overlayCtx.beginPath();
     for (let i = 0; i < 10; i++) {
       const r = i % 2 === 0 ? radius : radius * 0.45;
@@ -153,61 +231,68 @@ function renderToddlerOverlay() {
 // 3. HIGH-RES PHOTO CAPTURE
 // ==========================================
 document.getElementById("shutter-btn").addEventListener("click", async () => {
-  // if (!video.videoWidth) return;
-
-  // captureCanvas.width = video.videoWidth;
-  // captureCanvas.height = video.videoHeight;
-  // const ctx = captureCanvas.getContext("2d");
-
-  // // Un-mirror front selfie so saved text/faces look natural
-  // if (useFrontCamera) {
-  //   ctx.translate(captureCanvas.width, 0);
-  //   ctx.scale(-1, 1);
-  // }
-
-  // // Draws ONLY the video feed (excludes toddler overlay)
-  // ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
-
-  // // Brief shutter flash effect
-  // video.style.opacity = "0.3";
-  // setTimeout(() => (video.style.opacity = "1"), 120);
-
-  // captureCanvas.toBlob(
-  //   (blob) => {
-  //     if (blob) savePhotoToDB(blob);
-  //   },
-  //   "image/jpeg",
-  //   0.95,
-  // );
-  if (!currentStream) return;
+  if (!currentStream || !video.videoWidth) return;
   const track = currentStream.getVideoTracks()[0];
+  const isStreamPortrait = video.videoHeight > video.videoWidth;
 
   // Brief shutter flash
-  video.style.opacity = '0.3';
-  setTimeout(() => (video.style.opacity = '1'), 120);
+  video.style.opacity = "0.3";
+  setTimeout(() => (video.style.opacity = "1"), 120);
 
-  // Path A: True Full-Sensor Still Photo (Chrome, Edge, Android)
-  if ('ImageCapture' in window) {
+  // Path A: High-Res ImageCapture API (Chrome / Edge / Android)
+  if ("ImageCapture" in window) {
     try {
       const imageCapture = new ImageCapture(track);
       const photoCaps = await imageCapture.getPhotoCapabilities();
-      
-      const blob = await imageCapture.takePhoto({
-        imageWidth: photoCaps.imageWidth?.max,
-        imageHeight: photoCaps.imageHeight?.max
+
+      const maxW = photoCaps.imageWidth?.max || video.videoWidth;
+      const maxH = photoCaps.imageHeight?.max || video.videoHeight;
+      const sensorLong = Math.max(maxW, maxH);
+      const sensorShort = Math.min(maxW, maxH);
+
+      // Request photo dimensions matching current device orientation
+      const rawBlob = await imageCapture.takePhoto({
+        imageWidth: isStreamPortrait ? sensorShort : sensorLong,
+        imageHeight: isStreamPortrait ? sensorLong : sensorShort,
       });
-      
-      savePhotoToDB(blob);
+
+      const bitmap = await createImageBitmap(rawBlob);
+      const bitmapIsPortrait = bitmap.height > bitmap.width;
+
+      // If hardware still returned a landscape sensor image while held vertically, rotate 90°
+      if (isStreamPortrait !== bitmapIsPortrait) {
+        captureCanvas.width = bitmap.height;
+        captureCanvas.height = bitmap.width;
+        const ctx = captureCanvas.getContext("2d");
+        ctx.save();
+        ctx.translate(captureCanvas.width / 2, captureCanvas.height / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+        ctx.restore();
+        bitmap.close();
+
+        captureCanvas.toBlob(
+          (fixedBlob) => {
+            if (fixedBlob) savePhotoToDB(fixedBlob);
+          },
+          "image/jpeg",
+          0.95,
+        );
+        return;
+      }
+
+      bitmap.close();
+      savePhotoToDB(rawBlob);
       return;
     } catch (err) {
-      console.warn('ImageCapture failed, falling back to video frame:', err);
+      console.warn("ImageCapture failed, falling back to video frame:", err);
     }
   }
 
-  // Path B: Fallback to Video Stream Frame (iOS Safari)
+  // Path B: Video Stream Frame Fallback (iOS Safari & unsupported webcams)
   captureCanvas.width = video.videoWidth;
   captureCanvas.height = video.videoHeight;
-  const ctx = captureCanvas.getContext('2d');
+  const ctx = captureCanvas.getContext("2d");
 
   if (useFrontCamera) {
     ctx.translate(captureCanvas.width, 0);
@@ -215,9 +300,13 @@ document.getElementById("shutter-btn").addEventListener("click", async () => {
   }
 
   ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
-  captureCanvas.toBlob((blob) => {
-    if (blob) savePhotoToDB(blob);
-  }, 'image/jpeg', 0.95);
+  captureCanvas.toBlob(
+    (blob) => {
+      if (blob) savePhotoToDB(blob);
+    },
+    "image/jpeg",
+    0.95,
+  );
 });
 
 // ==========================================

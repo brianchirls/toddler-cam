@@ -186,15 +186,15 @@ body {
   flex: 1;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-  padding: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-items: start; /* Prevents cards from stretching vertically */
+  gap: 12px;
+  padding: 16px;
 }
 
-/* Display saved photos in their actual captured orientation */
 .photo-card {
   position: relative;
-  aspect-ratio: auto;
+  width: 100%;
   border-radius: 8px;
   overflow: hidden;
   background: #222;
