@@ -4,7 +4,14 @@ const overlayCanvas = document.getElementById("overlay-canvas");
 const overlayCtx = overlayCanvas.getContext("2d");
 const captureCanvas = document.getElementById("capture-canvas");
 const resBadge = document.getElementById("res-badge");
+const zoomContainer = document.getElementById("zoom-container");
+const zoomSlider = document.getElementById("zoom-slider");
+const zoomValue = document.getElementById("zoom-value");
+
+const settingsBtn = document.getElementById("settings-btn");
+const settingsDrawer = document.getElementById("settings-drawer");
 const slidersPanel = document.getElementById("hardware-controls");
+const noControlsMsg = document.getElementById("no-controls-msg");
 
 let currentStream = null;
 let useFrontCamera = true; // Default to selfie cam for toddler mode
@@ -46,7 +53,7 @@ async function startCamera() {
       updateViewfinderMetrics();
     };
 
-    setupHardwareSliders(currentStream.getVideoTracks()[0]);
+    setupCameraControls(currentStream.getVideoTracks()[0]);
   } catch (err) {
     alert(`Camera access failed: ${err.message}`);
   }
@@ -58,9 +65,23 @@ function updateViewfinderMetrics() {
   resizeOverlayCanvas();
 }
 
+function updateIconGravityRotation() {
+  const orientation = screen.orientation?.type ||
+    (window.innerHeight >= window.innerWidth ? 'portrait-primary' : 'landscape-primary');
+
+  let deg = 0;
+  if (orientation === 'landscape-primary') deg = -90;
+  else if (orientation === 'landscape-secondary') deg = 90;
+  else if (orientation === 'portrait-secondary') deg = 180;
+
+  document.documentElement.style.setProperty('--icon-rot', `${deg}deg`);
+}
+
 // Respond dynamically when rotating device or resizing window
 let orientationTimer = null;
 function handleOrientationChange() {
+  updateIconGravityRotation();
+
   clearTimeout(orientationTimer);
   orientationTimer = setTimeout(async () => {
     resizeOverlayCanvas();
@@ -84,26 +105,53 @@ if (screen.orientation) {
   screen.orientation.addEventListener("change", handleOrientationChange);
 }
 
-function setupHardwareSliders(track) {
+function setupCameraControls(track) {
   slidersPanel.innerHTML = "";
+  zoomContainer.classList.add("hidden");
+  noControlsMsg.classList.remove("hidden");
+
   if (!track.getCapabilities) return;
 
   const caps = track.getCapabilities();
   const settings = track.getSettings();
 
-  const controls = [
+  // 1. Zoom Slider (Placed directly above shutter button)
+  if (caps.zoom) {
+    zoomContainer.classList.remove("hidden");
+    zoomSlider.min = caps.zoom.min;
+    zoomSlider.max = caps.zoom.max;
+    zoomSlider.step = caps.zoom.step || 0.1;
+    const initialZoom = settings.zoom ?? caps.zoom.min;
+    zoomSlider.value = initialZoom;
+    zoomValue.textContent = `${Number(initialZoom).toFixed(1)}×`;
+
+    zoomSlider.oninput = async (e) => {
+      const val = parseFloat(e.target.value);
+      zoomValue.textContent = `${val.toFixed(1)}×`;
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: val }] });
+      } catch (err) {
+        console.warn("Zoom failed:", err);
+      }
+    };
+  }
+
+  // 2. Exposure & Focus Sliders (Tucked inside Settings Drawer)
+  const drawerControls = [
     { key: "exposureCompensation", label: "Exposure" },
     {
       key: "focusDistance",
-      label: "Focus",
+      label: "Manual Focus",
       modeKey: "focusMode",
       manualMode: "manual",
     },
-    { key: "zoom", label: "Zoom" },
   ];
 
-  controls.forEach(({ key, label, modeKey, manualMode }) => {
+  let hasDrawerControls = false;
+
+  drawerControls.forEach(({ key, label, modeKey, manualMode }) => {
     if (!caps[key]) return;
+    hasDrawerControls = true;
 
     const group = document.createElement("div");
     group.className = "slider-group";
@@ -134,6 +182,10 @@ function setupHardwareSliders(track) {
     group.append(title, input);
     slidersPanel.appendChild(group);
   });
+
+  if (hasDrawerControls) {
+    noControlsMsg.classList.add("hidden");
+  }
 }
 
 // ==========================================
@@ -418,6 +470,17 @@ document.getElementById("close-gallery-btn").addEventListener("click", () => {
   document.getElementById("gallery-modal").classList.add("hidden");
 });
 
+settingsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  settingsDrawer.classList.toggle('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!settingsDrawer.contains(e.target) && !settingsBtn.contains(e.target)) {
+    settingsDrawer.classList.add('hidden');
+  }
+});
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(console.error);
 }
@@ -425,6 +488,7 @@ if ("serviceWorker" in navigator) {
 (async function init() {
   await initDB();
   await startCamera();
+  updateIconGravityRotation();
   resizeOverlayCanvas();
   renderToddlerOverlay();
 })();

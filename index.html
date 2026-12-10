@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#000000">
   <title>Toddler Cam</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -16,26 +17,59 @@
     <!-- Transparent Toddler Attention Overlay -->
     <canvas id="overlay-canvas"></canvas>
 
-    <!-- Top Controls -->
-    <header class="top-bar">
+    <!-- Top-Left: Toy Toggle -->
+    <div class="top-left-bar">
       <button id="toggle-overlay-btn" class="pill-btn">Toy: ON</button>
-      <span id="res-badge" class="badge">-- x --</span>
-      <button id="switch-cam-btn" class="pill-btn">Flip Cam</button>
-    </header>
+    </div>
 
-    <!-- Dynamic Hardware Sliders (Exposure / Focus / Zoom) -->
-    <aside id="hardware-controls" class="sliders-panel"></aside>
-
-    <!-- Bottom Shutter & Gallery Bar -->
-    <footer class="bottom-bar">
-      <button id="open-gallery-btn" class="thumb-btn" aria-label="Open Gallery">
-        <img id="last-photo-thumb" alt="" hidden>
-        <span id="gallery-count">0</span>
+    <!-- Top-Right: Resolution Badge & Settings Gear -->
+    <div class="top-right-bar">
+      <span id="res-badge" class="badge">-- × --</span>
+      <button id="settings-btn" class="circle-icon-btn rotatable" aria-label="Camera Settings">
+        <!-- Standard Material/Feather Settings Gear SVG -->
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
       </button>
+    </div>
 
-      <button id="shutter-btn" class="shutter-btn" aria-label="Take Photo"></button>
+    <!-- Collapsible Settings Drawer (Exposure / Focus) -->
+    <aside id="settings-drawer" class="settings-drawer hidden">
+      <div id="hardware-controls" class="sliders-list"></div>
+      <p id="no-controls-msg" class="empty-msg hidden">No extra manual controls supported on this camera.</p>
+    </aside>
 
-      <div class="spacer"></div>
+    <!-- Physical Bottom Control Deck (Zoom + Gallery / Shutter / Flip) -->
+    <footer class="control-deck">
+      <!-- Zoom Slider directly above Shutter -->
+      <div id="zoom-container" class="zoom-bar hidden">
+        <span id="zoom-value" class="zoom-label">1.0×</span>
+        <input id="zoom-slider" type="range" min="1" max="4" step="0.1" value="1" aria-label="Zoom">
+      </div>
+
+      <div class="main-buttons-row">
+        <!-- Left: Gallery Preview -->
+        <button id="open-gallery-btn" class="thumb-btn rotatable" aria-label="Open Gallery">
+          <img id="last-photo-thumb" alt="" hidden>
+          <span id="gallery-count">0</span>
+        </button>
+
+        <!-- Center: Shutter Button -->
+        <button id="shutter-btn" class="shutter-btn" aria-label="Take Photo"></button>
+
+        <!-- Right: Flip Camera (Dual Counter-Clockwise Half-Circle Arrows) -->
+        <button id="switch-cam-btn" class="circle-icon-btn flip-btn rotatable" aria-label="Switch Camera">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Top half-circle arrow pointing counter-clockwise (right to left) -->
+            <path d="M20 11A8.1 8.1 0 0 0 4.5 9"></path>
+            <polyline points="4 4 4 9 9 9"></polyline>
+            <!-- Bottom half-circle arrow pointing counter-clockwise (left to right) -->
+            <path d="M4 13a8.1 8.1 0 0 0 15.5 2"></path>
+            <polyline points="20 20 20 15 15 15"></polyline>
+          </svg>
+        </button>
+      </div>
     </footer>
   </main>
 
