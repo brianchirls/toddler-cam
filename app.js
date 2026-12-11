@@ -105,6 +105,16 @@ if (screen.orientation) {
   screen.orientation.addEventListener("change", handleOrientationChange);
 }
 
+window.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (currentStream) {
+      currentStream.getTracks().forEach((track) => track.stop());
+    }
+  } else {
+    startCamera();
+  }
+});
+
 function setupCameraControls(track) {
   slidersPanel.innerHTML = "";
   zoomContainer.classList.add("hidden");
