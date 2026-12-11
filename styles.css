@@ -343,3 +343,43 @@ body {
   from { opacity: 0; transform: translate(-50%, -10px); }
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
+
+@media screen and (orientation: landscape) {
+  .top-right-bar {
+    top: max(24px, env(safe-area-inset-top));
+    left: max(24px, env(safe-area-inset-left));
+    right: inherit;
+    flex-direction: row-reverse;
+  }
+
+  .top-left-bar {
+    bottom: max(24px, env(safe-area-inset-top));
+    top: inherit;
+  }
+
+  .control-deck {
+    /* flex-direction: column-reverse; */
+
+    bottom: max(28px, env(safe-area-inset-bottom));
+    right: max(28px, env(safe-area-inset-left));
+    top: max(28px, env(safe-area-inset-right));
+    left: inherit;
+
+  }
+
+  .main-buttons-row {
+    height: 100%;
+    width: inherit;
+    max-width: inherit;
+    max-height: 360px;
+    flex-direction: column-reverse;
+    /* justify-content: space-between;
+    align-items: center; */
+  }
+
+  .settings-drawer {
+    /* top: calc(max(24px, env(safe-area-inset-top)) + 58px); */
+    left: max(24px, env(safe-area-inset-right));
+    right: inherit;
+  }
+}

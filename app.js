@@ -70,9 +70,9 @@ function updateIconGravityRotation() {
     (window.innerHeight >= window.innerWidth ? 'portrait-primary' : 'landscape-primary');
 
   let deg = 0;
-  if (orientation === 'landscape-primary') deg = -90;
-  else if (orientation === 'landscape-secondary') deg = 90;
-  else if (orientation === 'portrait-secondary') deg = 180;
+  if (orientation === 'landscape-secondary' || orientation === 'portrait-secondary') {
+    deg = 180;
+  }
 
   document.documentElement.style.setProperty('--icon-rot', `${deg}deg`);
 }
