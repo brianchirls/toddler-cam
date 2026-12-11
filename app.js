@@ -522,9 +522,81 @@ document.addEventListener('click', (e) => {
   }
 });
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(console.error);
+// Double-tap the resolution badge to wipe Service Worker cache and force reload
+resBadge.addEventListener('dblclick', async () => {
+  if ('serviceWorker' in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs.map(r => r.unregister()));
+  }
+  if ('caches' in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+  }
+  window.location.reload(true);
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(console.error);
 }
+
+async function checkForAppUpdates() {
+  if (!navigator.onLine || !('caches' in window)) return;
+
+  const filesToCheck = ['./index.html', './styles.css', './app.js'];
+
+  try {
+    const cache = await caches.open('toddler-cam-cache');
+    let hasChanges = false;
+    const freshResponses = [];
+
+    for (const url of filesToCheck) {
+      // Bypass browser HTTP cache to get the latest file from the server
+      const networkRes = await fetch(url, { cache: 'no-store' });
+      if (!networkRes.ok) continue;
+
+      const cachedRes = await cache.match(url);
+      if (!cachedRes) {
+        hasChanges = true;
+        freshResponses.push({ url, res: networkRes });
+        continue;
+      }
+
+      const [networkText, cachedText] = await Promise.all([
+        networkRes.clone().text(),
+        cachedRes.text()
+      ]);
+
+      if (networkText !== cachedText) {
+        hasChanges = true;
+      }
+      freshResponses.push({ url, res: networkRes });
+    }
+
+    if (hasChanges) {
+      const updateToast = document.getElementById('update-toast');
+      updateToast.classList.remove('hidden');
+
+      updateToast.onclick = async () => {
+        updateToast.textContent = 'Updating...';
+        // Overwrite cached files with the newly fetched versions
+        await Promise.all(
+          freshResponses.map(({ url, res }) => cache.put(url, res))
+        );
+        window.location.reload();
+      };
+    }
+  } catch (err) {
+    // Offline or server unreachable — stay silent and keep working offline
+  }
+}
+
+// Check on startup and whenever returning to the app
+window.addEventListener('load', checkForAppUpdates);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    checkForAppUpdates();
+  }
+});
 
 (async function init() {
   await initDB();
