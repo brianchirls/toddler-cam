@@ -315,3 +315,31 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+.update-toast {
+  position: absolute;
+  top: calc(max(24px, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffd60a;
+  color: #000;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  z-index: 30;
+  white-space: nowrap;
+  animation: popIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.update-toast.hidden {
+  display: none;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
