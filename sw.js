@@ -17,11 +17,23 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', (e) => {
+  // Always let update-checker network fetches bypass the Service Worker cache
+  if (e.request.cache === 'no-store') {
+    return;
+  }
+
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(e.request, { ignoreSearch: true }).then((cached) => cached || fetch(e.request))
+    )
   );
 });

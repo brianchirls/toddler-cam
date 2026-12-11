@@ -560,8 +560,8 @@ async function checkForAppUpdates() {
     const freshResponses = [];
 
     for (const url of filesToCheck) {
-      // Bypass browser HTTP cache to get the latest file from the server
-      const networkRes = await fetch(url, { cache: 'no-store' });
+      // Cache-busting query string guarantees neither the browser nor SW serves a stale copy
+      const networkRes = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
       if (!networkRes.ok) continue;
 
       const cachedRes = await cache.match(url);
@@ -588,15 +588,26 @@ async function checkForAppUpdates() {
 
       updateToast.onclick = async () => {
         updateToast.textContent = 'Updating...';
-        // Overwrite cached files with the newly fetched versions
+
+        // 1. Delete any leftover old caches (like toddler-cam-v1)
+        const allKeys = await caches.keys();
         await Promise.all(
-          freshResponses.map(({ url, res }) => cache.put(url, res))
+          allKeys.filter((k) => k !== 'toddler-cam-cache').map((k) => caches.delete(k))
         );
+
+        // 2. Write fresh files into the active cache (including both './' and './index.html')
+        for (const { url, res } of freshResponses) {
+          if (url === './index.html') {
+            await cache.put('./', res.clone());
+          }
+          await cache.put(url, res);
+        }
+
         window.location.reload();
       };
     }
   } catch (err) {
-    // Offline or server unreachable — stay silent and keep working offline
+    // Offline or server unreachable — stay silent
   }
 }
 
